@@ -2,7 +2,7 @@ import { useParams, Link, useLocation } from 'react-router';
 import { useState, useEffect } from 'react';
 import { useProjects } from '../context/ProjectContext';
 import { useAuth } from '../context/AuthContext';
-import { grantMilestonesApi } from '../services/api';
+import { grantMilestonesApi, approvalsApi, BackendApproval } from '../services/api';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
@@ -15,7 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { toast } from 'sonner';
 import {
   ArrowLeft, DollarSign, User, AlertTriangle, AlertCircle,
-  FileText, Target, Milestone, Plus, X, Loader2, XCircle,
+  FileText, Target, Milestone, Plus, X, Loader2, XCircle, CheckCircle2,
 } from 'lucide-react';
 import type { BackendProject } from '../services/api';
 
@@ -29,6 +29,11 @@ export function ProjectDetails() {
   const [loading, setLoading] = useState(true);
   const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
   const [isCancelling, setIsCancelling] = useState(false);
+  const [approvals, setApprovals] = useState<BackendApproval[]>([]);
+  const [approvalDialogOpen, setApprovalDialogOpen] = useState(false);
+  const [approvalDecision, setApprovalDecision] = useState<'Approved' | 'Rejected'>('Approved');
+  const [approvalNotes, setApprovalNotes] = useState('');
+  const [isApproving, setIsApproving] = useState(false);
 
   const canManageStatus = user?.role === 'Administrator' || user?.role === 'Manager';
 
@@ -50,6 +55,7 @@ export function ProjectDetails() {
       .then(setProject)
       .catch(() => setProject(null))
       .finally(() => setLoading(false));
+    approvalsApi.getByProject(Number(id)).then(setApprovals).catch(() => {});
   }, [id]);
 
   const reloadProject = () => {
@@ -69,6 +75,32 @@ export function ProjectDetails() {
       toast.error('Failed to cancel project');
     } finally {
       setIsCancelling(false);
+    }
+  };
+
+  const handleApproval = async () => {
+    if (!id || !project || !user) return;
+    setIsApproving(true);
+    try {
+      await approvalsApi.create(Number(id), {
+        phase: project.stage,
+        decision: approvalDecision,
+        approverName: user.name,
+        notes: approvalNotes || undefined,
+      });
+      const [updatedProject, updatedApprovals] = await Promise.all([
+        getProject(Number(id)),
+        approvalsApi.getByProject(Number(id)),
+      ]);
+      setProject(updatedProject);
+      setApprovals(updatedApprovals);
+      toast.success(`Project ${approvalDecision.toLowerCase()} for ${project.stage}`);
+      setApprovalDialogOpen(false);
+      setApprovalNotes('');
+    } catch {
+      toast.error('Failed to record approval');
+    } finally {
+      setIsApproving(false);
     }
   };
 
@@ -252,12 +284,13 @@ export function ProjectDetails() {
 
       {/* Tabs */}
       <Tabs defaultValue={initialTab === 'overview' ? 'risks' : initialTab} className="w-full">
-        <TabsList className="grid w-full grid-cols-2 lg:grid-cols-5">
+        <TabsList className="grid w-full grid-cols-2 lg:grid-cols-6">
           <TabsTrigger value="risks">Risks ({risks.length})</TabsTrigger>
           <TabsTrigger value="issues">Issues ({issues.length})</TabsTrigger>
           <TabsTrigger value="scope">Scope Changes ({scopeChanges.length})</TabsTrigger>
           <TabsTrigger value="benefits">Benefits ({benefits.length})</TabsTrigger>
           <TabsTrigger value="milestones">Milestones ({grantMilestones.length})</TabsTrigger>
+          <TabsTrigger value="approvals">Approvals ({approvals.length})</TabsTrigger>
         </TabsList>
 
         {/* Risks */}
@@ -430,7 +463,101 @@ export function ProjectDetails() {
             </CardContent>
           </Card>
         </TabsContent>
+
+        {/* Approvals */}
+        <TabsContent value="approvals" className="space-y-4">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between">
+              <CardTitle className="flex items-center gap-2">
+                <CheckCircle2 className="w-5 h-5" />
+                Approval History
+              </CardTitle>
+              {canManageStatus && project.status !== 'Cancelled' && (
+                <Button
+                  onClick={() => setApprovalDialogOpen(true)}
+                  className="gap-2 text-white"
+                  style={{ backgroundColor: 'var(--council-blue)' }}
+                  size="sm"
+                >
+                  <Plus className="w-4 h-4" />
+                  Approve / Reject
+                </Button>
+              )}
+            </CardHeader>
+            <CardContent>
+              {approvals.length > 0 ? (
+                <div className="space-y-3">
+                  {approvals.map(approval => (
+                    <div key={approval.id} className={`p-4 border rounded-lg ${approval.decision === 'Approved' ? 'border-green-200 bg-green-50' : 'border-red-200 bg-red-50'}`}>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <Badge className={approval.decision === 'Approved' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}>
+                          {approval.decision}
+                        </Badge>
+                        <span className="font-semibold text-gray-900">{approval.phase}</span>
+                        <span className="text-sm text-gray-500">by {approval.approverName}</span>
+                        <span className="text-xs text-gray-400 ml-auto">
+                          {new Date(approval.decidedAt).toLocaleString()}
+                        </span>
+                      </div>
+                      {approval.notes && (
+                        <p className="text-sm mt-2 text-gray-600">{approval.notes}</p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-gray-500 text-center py-8">No approvals recorded for this project</p>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
       </Tabs>
+
+      {/* Approval Dialog */}
+      <Dialog open={approvalDialogOpen} onOpenChange={setApprovalDialogOpen}>
+        <DialogContent className="sm:max-w-[420px]">
+          <DialogHeader>
+            <DialogTitle>Record Approval Decision</DialogTitle>
+            <DialogDescription>
+              Record an approval or rejection for <strong>{project?.stage}</strong> stage.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4 py-4">
+            <div className="space-y-2">
+              <Label>Decision</Label>
+              <Select value={approvalDecision} onValueChange={(v) => setApprovalDecision(v as 'Approved' | 'Rejected')}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Approved">Approved</SelectItem>
+                  <SelectItem value="Rejected">Rejected</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Notes (optional)</Label>
+              <Textarea
+                placeholder="Add any comments or conditions..."
+                value={approvalNotes}
+                onChange={e => setApprovalNotes(e.target.value)}
+                rows={3}
+              />
+            </div>
+          </div>
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => setApprovalDialogOpen(false)} disabled={isApproving}>
+              Cancel
+            </Button>
+            <Button
+              onClick={handleApproval}
+              disabled={isApproving}
+              className="gap-2 text-white"
+              style={{ backgroundColor: approvalDecision === 'Approved' ? 'var(--council-green, #16a34a)' : '#dc2626' }}
+            >
+              {isApproving ? <><Loader2 className="w-4 h-4 animate-spin" />Saving…</> : `Record ${approvalDecision}`}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Cancel Project Confirmation Dialog */}
       <Dialog open={cancelDialogOpen} onOpenChange={setCancelDialogOpen}>

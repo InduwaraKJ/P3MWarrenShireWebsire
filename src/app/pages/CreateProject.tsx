@@ -32,6 +32,7 @@ export function CreateProject() {
     budget: '',
     manager: '',
     department: '',
+    program: '',
     startDate: '',
     endDate: '',
   });
@@ -58,6 +59,7 @@ export function CreateProject() {
         approvalStatus: formData.approvalStatus,
         priority: formData.priority,
         department: formData.department || undefined,
+        program: formData.program || undefined,
         startDate: formData.startDate || undefined,
         endDate: formData.endDate || undefined,
       });
@@ -211,6 +213,17 @@ export function CreateProject() {
                   onChange={(e) => handleChange('department', e.target.value)}
                 />
               </div>
+            </div>
+
+            {/* Program */}
+            <div className="space-y-2">
+              <Label htmlFor="program">Program</Label>
+              <Input
+                id="program"
+                placeholder="e.g. Roads & Transport Program"
+                value={formData.program}
+                onChange={(e) => handleChange('program', e.target.value)}
+              />
             </div>
 
             {/* Project Manager */}

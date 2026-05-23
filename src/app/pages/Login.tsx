@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useNavigate, Link } from 'react-router';
 import { useAuth } from '../context/AuthContext';
 import { Card, CardContent } from '../components/ui/card';
 import { Button } from '../components/ui/button';
@@ -113,6 +113,11 @@ export function Login() {
               >
                 {isLoading ? <><Loader2 className="w-4 h-4 animate-spin" /> Signing in…</> : 'Sign In'}
               </Button>
+              <div className="text-center mt-2">
+                <Link to="/forgot-password" className="text-xs hover:underline" style={{ color: 'var(--council-blue)' }}>
+                  Forgot your password?
+                </Link>
+              </div>
             </form>
 
             {/* Demo credentials */}

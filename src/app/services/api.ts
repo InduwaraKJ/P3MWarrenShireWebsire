@@ -37,6 +37,7 @@ export interface BackendProject {
   approvalStatus: string;
   priority: string;
   department: string | null;
+  program?: string | null;
   startDate: string | null;
   endDate: string | null;
   createdAt: string;
@@ -45,6 +46,7 @@ export interface BackendProject {
   scopeChanges?: BackendScopeChange[];
   benefits?: BackendBenefit[];
   grantMilestones?: BackendGrantMilestone[];
+  approvals?: BackendApproval[];
 }
 
 export interface BackendRisk {
@@ -97,6 +99,16 @@ export interface BackendGrantMilestone {
   projectId: number;
 }
 
+export interface BackendApproval {
+  id: number;
+  projectId: number;
+  phase: string;
+  decision: string;
+  approverName: string;
+  notes: string | null;
+  decidedAt: string;
+}
+
 export interface DashboardSummary {
   totalProjects: number;
   totalRisks: number;
@@ -128,6 +140,7 @@ export const projectsApi = {
     approvalStatus?: string;
     priority?: string;
     department?: string;
+    program?: string;
     startDate?: string;
     endDate?: string;
   }) =>
@@ -146,6 +159,7 @@ export const projectsApi = {
     approvalStatus: string;
     priority: string;
     department: string;
+    program: string;
     startDate: string;
     endDate: string;
   }>) =>
@@ -261,4 +275,17 @@ export const grantMilestonesApi = {
 export const dashboardApi = {
   getSummary: () =>
     request<DashboardSummary>("/dashboard/summary"),
+};
+
+// ------------------------------------------------------------
+// Approvals
+// ------------------------------------------------------------
+export const approvalsApi = {
+  getByProject: (projectId: number) =>
+    request<BackendApproval[]>(`/projects/${projectId}/approvals`),
+  create: (projectId: number, data: { phase: string; decision: string; approverName: string; notes?: string }) =>
+    request<BackendApproval>(`/projects/${projectId}/approvals`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
 };

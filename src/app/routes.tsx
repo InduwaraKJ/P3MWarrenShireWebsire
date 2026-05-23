@@ -12,11 +12,21 @@ import { PublicUpdates } from './pages/PublicUpdates';
 import { AuditLogs } from './pages/AuditLogs';
 import { Toolkit } from './pages/Toolkit';
 import { ProtectedRoute } from './components/ProtectedRoute';
+import { ForgotPassword } from './pages/ForgotPassword';
+import { ResetPassword } from './pages/ResetPassword';
 
 export const router = createBrowserRouter([
   {
     path: '/login',
     Component: Login,
+  },
+  {
+    path: '/forgot-password',
+    Component: ForgotPassword,
+  },
+  {
+    path: '/reset-password',
+    Component: ResetPassword,
   },
   {
     path: '/',

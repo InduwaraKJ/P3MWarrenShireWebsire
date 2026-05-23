@@ -37,6 +37,7 @@ interface ProjectContextType {
     approvalStatus?: string;
     priority?: string;
     department?: string;
+    program?: string;
     startDate?: string;
     endDate?: string;
   }) => Promise<BackendProject>;
@@ -44,7 +45,7 @@ interface ProjectContextType {
   updateProject: (id: number, data: Partial<{
     title: string; description: string; manager: string;
     budget: number | null; stage: string; status: string;
-    approvalStatus: string; priority: string; department: string;
+    approvalStatus: string; priority: string; department: string; program: string;
     startDate: string; endDate: string;
   }>) => Promise<BackendProject>;
   addRisk: (data: {
